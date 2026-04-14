@@ -1,0 +1,30 @@
+using Raylib_cs;
+using System.Numerics;
+public interface IGameObject
+{
+    Rectangle Rect { get; set; }
+    void Draw();
+
+    void OnCollide(Player player);
+    
+    bool IsSolid { get; }
+}
+
+public interface IOneWayPassable
+{
+    bool IsOneWay { get; }
+}
+
+public interface IMovingObject
+{
+    Vector2 Velocity { get; }
+}
+public interface IDestructible
+{
+    bool IsActive { get; }
+}
+
+public interface IFriction
+{
+    float Friction { get; }
+}

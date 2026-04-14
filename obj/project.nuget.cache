@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "cZIBye2/9XY6eQMjv02zHYWuRs7sO/MTzS2qizbban4mffyjzUlZDB/+rSlE7z1A3IhVJVIwRcVGHdBJm3YeOQ==",
+  "success": true,
+  "projectFilePath": "/home/andriy/vscode/vscode.csproj",
+  "expectedPackageFiles": [
+    "/home/andriy/.nuget/packages/moonsharp/2.0.0/moonsharp.2.0.0.nupkg.sha512",
+    "/home/andriy/.nuget/packages/raylib-cs/7.0.2/raylib-cs.7.0.2.nupkg.sha512"
+  ],
+  "logs": []
+}

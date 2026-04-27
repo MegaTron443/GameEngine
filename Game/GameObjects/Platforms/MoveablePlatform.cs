@@ -2,12 +2,10 @@ using Raylib_cs;
 using MoonSharp.Interpreter;
 using System.Numerics;
 
-public class MoveablePlatform : Platform, IDestructible, IMovingObject
+public class MoveablePlatform : Platform, IDestructible, IMovingObject, IUpdateable
 {
     private Table selfTable;
-    
     public Vector2 velocity; 
-    
     private Vector2 trueVelocity; 
     
     private float friction = 0.9f;
@@ -26,6 +24,7 @@ public class MoveablePlatform : Platform, IDestructible, IMovingObject
         if (isBeingPushedByWall) return;
 
         bool isSideCollision = (player.Position.Y + player.Bounds.Height - 5) > Rect.Y;
+        
         if (isSideCollision && Math.Abs(player.Velocity.X) > 0.1f)
         {
             bool pushingRight = player.Velocity.X > 0 && player.Position.X < Rect.X;
@@ -38,17 +37,15 @@ public class MoveablePlatform : Platform, IDestructible, IMovingObject
         }
     }
 
-    public void Update(float dt, List<IGameObject> objects, Player player)
+    public void Update(float dt, Player player, List<IGameObject> objects)
     {
-        float safedt = Math.Min(dt, 0.033f);
         bool isGrounded = false;
         isBeingPushedByWall = false;
 
         Vector2 startPos = new Vector2(this.Rect.X, this.Rect.Y);
 
-        velocity.Y += 800f * safedt;
-
-        Vector2 displacement = velocity * safedt;
+        velocity.Y += 800f * dt;
+        Vector2 displacement = velocity * dt;
 
         Rectangle nextX = this.Rect;
         nextX.X += displacement.X;
@@ -63,19 +60,28 @@ public class MoveablePlatform : Platform, IDestructible, IMovingObject
 
             if (Raylib.CheckCollisionRecs(sensorX, obj.Rect))
             {
-                if (obj is IMovingObject) isBeingPushedByWall = true;
+                float boxCenter = this.Rect.X + (this.Rect.Width / 2f);
+                float wallCenter = obj.Rect.X + (obj.Rect.Width / 2f);
 
-                if (displacement.X > 0) nextX.X = obj.Rect.X - this.Rect.Width;
-                else if (displacement.X < 0) nextX.X = obj.Rect.X + obj.Rect.Width;
-                else 
+                if (boxCenter < wallCenter)
                 {
-                    if (this.Rect.X + this.Rect.Width / 2 < obj.Rect.X + obj.Rect.Width / 2)
-                        nextX.X = obj.Rect.X - this.Rect.Width;
-                    else
-                        nextX.X = obj.Rect.X + obj.Rect.Width;
+                    nextX.X = obj.Rect.X - this.Rect.Width;
+                }
+                else
+                {
+                    nextX.X = obj.Rect.X + obj.Rect.Width;
                 }
                 
-                velocity.X = 0;
+                if (obj is MovingPlatform movingWall)
+                {
+                    isBeingPushedByWall = true;
+                    velocity.X = movingWall.Velocity.X;
+                }
+                else
+                {
+                    velocity.X = 0;
+                }
+                
                 break;
             }
         }
@@ -109,14 +115,47 @@ public class MoveablePlatform : Platform, IDestructible, IMovingObject
         }
         this.Rect = nextY;
 
+        bool isSideOverlap = (player.Position.Y + player.Bounds.Height - 5f) > this.Rect.Y && 
+                             (player.Position.Y + 5f) < (this.Rect.Y + this.Rect.Height);
+
+        if (isSideOverlap && Raylib.CheckCollisionRecs(this.Rect, player.Bounds))
+        {
+            float boxCenter = this.Rect.X + this.Rect.Width / 2;
+            float playerCenter = player.Position.X + player.Bounds.Width / 2;
+
+            float targetX = (boxCenter < playerCenter) ? this.Rect.X + this.Rect.Width : this.Rect.X - player.Bounds.Width;
+
+            Rectangle testBounds = player.Bounds;
+            testBounds.X = targetX;
+            testBounds.Y += 2f;
+            testBounds.Height -= 4f;
+
+            bool crushed = false;
+            foreach (var wall in objects)
+            {
+                if (wall != this && wall.IsSolid && Raylib.CheckCollisionRecs(testBounds, wall.Rect))
+                {
+                    crushed = true;
+                    break;
+                }
+            }
+
+            if (crushed) player.TakeDamage(100);
+            else
+            {
+                player.Position.X = targetX;
+                player.SyncBounds();
+            }
+        }
+
         if (isGrounded)
         {
-            velocity.X *= (1.0f - friction * safedt);
+            velocity.X *= (1.0f - friction * dt); 
         }
 
         trueVelocity = new Vector2(
-            (this.Rect.X - startPos.X) / safedt,
-            (this.Rect.Y - startPos.Y) / safedt
+            (this.Rect.X - startPos.X) / dt,
+            (this.Rect.Y - startPos.Y) / dt
         );
 
         SyncLuaState();

@@ -9,7 +9,7 @@ public class Player
     public Vector2 Velocity;
     public Rectangle Bounds;
     public Color color;
-    private IGameObject _lastPlatform;
+    private IGameObject? _lastPlatform;
 
     private float speed;
     private float gravity;
@@ -26,6 +26,7 @@ public class Player
     private int Health = 6;
     private int MaxHealth = 6;
     public int Coins { get; private set; } = 0;
+    public bool IsGrounded => isGrounded;
 
     public delegate void CoinUpdateHandler(int totalCoins);
     public event CoinUpdateHandler? OnCoinTotalChange;
@@ -38,19 +39,14 @@ public class Player
 
     public delegate void DeathHandler();
     public event DeathHandler? OnDeath;
-    public event Action<Player, IGameObject> OnPlatformChanged;
+    public event Action<Player, IGameObject>? OnPlatformChanged;
     
-
-
-
-    public Player(Script lua)
+    public Player(Table lua)
     {       
-        var cfg = lua.Globals.Get("Player_Config").Table;
-    
-        speed = (float)cfg.Get("Speed").Number;
-        gravity = (float)cfg.Get("Gravity").Number;
-        jumpForce = (float)cfg.Get("JumpForce").Number;
-        Table colTable = cfg.Get("Color").Table;
+        speed = (float)lua.Get("Speed").Number;
+        gravity = (float)lua.Get("Gravity").Number;
+        jumpForce = (float)lua.Get("JumpForce").Number;
+        Table colTable = lua.Get("Color").Table;
 
         color = GetLuaColor(colTable);
 
@@ -133,7 +129,11 @@ public class Player
 
     private void UpdateTimers(float dt)
     {
-        if (Raylib.IsKeyPressed(KeyboardKey.Space)) jumpBufferTimer = jumpBufferDuration;
+        if (InputBuffer.IsKeyPressed(KeyboardKey.Space)) 
+        {
+            jumpBufferTimer = jumpBufferDuration;
+        }
+
         if (jumpBufferTimer > 0) jumpBufferTimer -= dt;
 
         if (isGrounded) coyoteTimer = coyoteDuration;
@@ -150,13 +150,38 @@ public class Player
 
         foreach (var obj in objects)
         {
-            if (obj.IsSolid && obj is IMovingObject movingWall)
+            if (obj.IsSolid && obj is MovingPlatform movingWall) 
             {
-                if (Raylib.CheckCollisionRecs(Bounds, obj.Rect))
+                if (Math.Abs(movingWall.Velocity.X) < 0.1f) continue;
+
+                bool isSideOverlap = (Position.Y + Bounds.Height - 5f) > obj.Rect.Y && 
+                                     (Position.Y + 5f) < (obj.Rect.Y + obj.Rect.Height);
+
+                if (isSideOverlap && Raylib.CheckCollisionRecs(Bounds, obj.Rect))
                 {
-                    if (movingWall.Velocity.X > 0) Position.X = obj.Rect.X + obj.Rect.Width;
-                    else if (movingWall.Velocity.X < 0) Position.X = obj.Rect.X - Bounds.Width;
-                    SyncBounds();
+                    float targetX = (movingWall.Velocity.X > 0) ? obj.Rect.X + obj.Rect.Width : obj.Rect.X - Bounds.Width;
+                    
+                    Rectangle testBounds = Bounds;
+                    testBounds.X = targetX;
+                    testBounds.Y += 2f; 
+                    testBounds.Height -= 4f;
+
+                    bool crushed = false;
+                    foreach (var wall in objects)
+                    {
+                        if (wall != obj && wall.IsSolid && Raylib.CheckCollisionRecs(testBounds, wall.Rect))
+                        {
+                            crushed = true;
+                            break;
+                        }
+                    }
+
+                    if (crushed) TakeDamage(MaxHealth);
+                    else 
+                    {
+                        Position.X = targetX;
+                        SyncBounds();
+                    }
                 }
             }
         }
@@ -247,7 +272,6 @@ public class Player
                             Velocity.Y = 0;
                             wasGroundedThisFrame = true;
                             currentPlatform = obj;
-                            currentPlatform = obj;
                             if (currentPlatform != _lastPlatform)
                             {
                                 OnPlatformChanged?.Invoke(this, currentPlatform);
@@ -304,6 +328,11 @@ public class Player
         }
 
         OnHealthChange?.Invoke(Health, MaxHealth);
+    }
+
+    public void QueueJump()
+    {
+        jumpBufferTimer = jumpBufferDuration;
     }
 
     public void ChangeJump(float value)

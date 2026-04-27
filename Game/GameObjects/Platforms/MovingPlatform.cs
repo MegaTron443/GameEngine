@@ -1,7 +1,7 @@
 using Raylib_cs;
 using System.Numerics;
 using MoonSharp.Interpreter;
-public class MovingPlatform : Platform, IMovingObject, IOneWayPassable
+public class MovingPlatform : Platform, IMovingObject, IOneWayPassable, IUpdateable
 {
     public Vector2 Velocity {get; set;}
     private Closure? trajectoryFunc;
@@ -18,7 +18,7 @@ public class MovingPlatform : Platform, IMovingObject, IOneWayPassable
         float vy = (float)(table.Get("vy").CastToNumber() ?? 0);
         Velocity = new Vector2(vx, vy);
     }
-    public void Update(float dt)
+    public void Update(float dt, Player player, List<IGameObject> objects)
     {
         if (trajectoryFunc != null)
         {

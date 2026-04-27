@@ -1,13 +1,13 @@
 using Raylib_cs;
 using MoonSharp.Interpreter;
-public class Button : IGameObject
+public class Button : IGameObject, IUpdateable
 {
     public Rectangle Rect { get; set; }
     public Color Color;
     public bool IsSolid => false;
     public DynValue OnClickAction;
 
-    private bool isPlayerTouching = false;
+    private bool isPressed = false;
     public bool IsToggled = false;
     
     private string mode = "switch"; 
@@ -30,39 +30,51 @@ public class Button : IGameObject
 
     public void OnCollide(Player player)
     {
-        if (!isPlayerTouching)
+        if (!isPressed)
         {
-            isPlayerTouching = true;
+            isPressed = true;
             IsToggled = !IsToggled;
             Execute();
         }
     }
 
-    public void Update(float dt, Player player)
+    public void Update(float dt, Player player, List<IGameObject> objects)
     {
         bool currentlyOverlapping = Raylib.CheckCollisionRecs(this.Rect, player.Bounds);
 
+        if (!currentlyOverlapping)
+        {
+            foreach (var obj in objects)
+            {
+                if (obj is MoveablePlatform box && Raylib.CheckCollisionRecs(this.Rect, box.Rect))
+                {
+                    currentlyOverlapping = true;
+                    break;
+                }
+            }
+        }
+
         if (currentlyOverlapping)
         {
-            if (!isPlayerTouching)
+            if (!isPressed)
             {
-                isPlayerTouching = true;
+                isPressed = true;
                 IsToggled = !IsToggled;
                 Execute();
             }
         }   
         else
         {
-            if (isPlayerTouching && mode == "plate")
+            if (isPressed && mode == "plate")
             {
                 IsToggled = false;
-                isPlayerTouching = false;
+                isPressed = false;
                 Execute(); 
             }
 
-            else if (isPlayerTouching && mode == "switch")
+            else if (isPressed && mode == "switch")
             {
-                isPlayerTouching = false;
+                isPressed = false;
             }
         }
     }

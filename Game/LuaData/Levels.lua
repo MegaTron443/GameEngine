@@ -2,8 +2,6 @@ local Transperent = {0, 0, 0, 0}
 local Red = {255, 0, 0, 255}
 local Green = {0, 255, 0, 255}
 
-
-
 WorldMap = {
     ["999,999"] = {
         Name = "Limbo",

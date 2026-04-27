@@ -4,46 +4,47 @@ using MoonSharp.Interpreter;
 
 public class Engine
 {
+    public GameState CurrentState { get; private set; } = GameState.MainMenu;
+    public Table PlayerConfig { get; private set; }
     private Table defaultPlayerSettings;
     public Player player;
-    public Player_Gui gui;
+    public Player_Gui player_gui;
+    public GUIHandler  guiHandler = new GUIHandler();
     public List<IGameObject> LevelGeometry = new List<IGameObject>();
-    private Script lua;
-    private Script Lvllua;
+
     private int currentX = 0;
     private int currentY = 0;
-    private (int x, int y)? pendingLevelShift = null;
+    private const int sw = 800;
+    private const int sh = 450;
+
+    public (int x, int y)? pendingLevelShift = null;
+    
     private bool _needsReload = false;
     private FileSystemWatcher? _watcher;
 
+    private const float FIXED_DT = 1.0f / 60.0f;
+    private float _accumulator = 0.0f;
+
     public Engine()
     {
-        Raylib.InitWindow(800, 450, "C# + Lua Platformer");
-        UserData.RegisterType<Button>();
-        UserData.RegisterType<Player>();
-        UserData.RegisterType<Engine>();
-        UserData.RegisterType<SpecialPlatform>();
-        lua = new Script();
-        lua.DoFile("Settings.lua");
-        defaultPlayerSettings = lua.Globals.Get("Player_Config").Table;
-        Lvllua = new Script();
-        Lvllua.DoFile("Levels.lua");
+        Raylib.InitWindow(sw, sh, "C# + Lua Platformer");
+        
+        ScriptManager.Initialize(this);
 
-        Lvllua.Globals["Game"] = new Table(Lvllua);
-        Lvllua.Globals.Get("Game").Table["ChangeLevel"] = (Action<int, int>)((x, y) => { pendingLevelShift = (x, y); });
-        LoadLevel(0, 0);
+        PlayerConfig = ScriptManager.GetTable("Player_Config");
+        defaultPlayerSettings = ScriptManager.GetTable("Player_Config");
 
-        gui = new Player_Gui();
+        player = new Player(PlayerConfig);
 
-        player = new Player(lua);
+        player_gui = new Player_Gui();
         player.OnLevelShift += HandleLevelShift;
-        player.OnHealthChange += gui.UpdateHealth;
+        player.OnHealthChange += player_gui.UpdateHealth;
         player.OnDeath += TeleportLimbo;
-        player.OnCoinTotalChange += gui.UpdateCoins;
-        player.Update(0.001f, LevelGeometry);
+        player.OnCoinTotalChange += player_gui.UpdateCoins;
+        player.OnPlatformChanged += HandleSpecialPlatform;
+        
         player.Heal(0);
-        player.OnPlatformChanged += (ply, platform) => {HandleSpecialPlatform(ply, platform);};
-        Lvllua.Globals.Get("Game").Table["TeleportPlayer"] = (Action<int, int>)((x, y) => { player.Teleport(x, y); });
+        guiHandler.LoadScreen(ScriptManager.GetTable("MainMenuUI"));
         InitWatcher();
     }
 
@@ -52,7 +53,7 @@ public class Engine
         LevelGeometry.Clear();
 
         string coord = $"{x},{y}";
-        var worldTable = Lvllua.Globals.Get("WorldMap").Table;
+        var worldTable = ScriptManager.GetTable("WorldMap");
         var levelData = worldTable.Get(coord).Table;
 
         if (levelData == null)
@@ -61,6 +62,7 @@ public class Engine
             TeleportLimbo();
             return;
         }
+        
         var objectsTable = levelData.Get("Objects").Table;
         foreach (var objValue in objectsTable.Values)
         {
@@ -96,12 +98,10 @@ public class Engine
                     break;
                 case "coin":
                     var collected = data.Get("collected");
-                    if (collected.Type == DataType.Boolean && collected.Boolean) 
-                    {
-                        continue;
-                    }
+                    if (collected.Type == DataType.Boolean && collected.Boolean) continue;
+                    
                     var coin = new Coin(data);
-                    coin.OnCoinChange += (amount) => {player.AddCoins(amount);};
+                    coin.OnCoinChange += (amount) => { player.AddCoins(amount); };
                     LevelGeometry.Add(coin);
                     break;
                 case "winflag":
@@ -123,7 +123,7 @@ public class Engine
         LoadLevel(currentX, currentY);
         player.Bounds.X = player.Position.X;
         player.Bounds.Y = player.Position.Y;
-        player.Velocity = Vector2.Zero; 
+        player.Velocity = Vector2.Zero;
     }
 
     private void TeleportLimbo()
@@ -138,27 +138,59 @@ public class Engine
 
     public void Update()
     {
+        if (CurrentState == GameState.MainMenu)
+        {
+            guiHandler.Update();
+            return;
+        }
+
         if (_needsReload)
         {
             PerformHotReload();
             _needsReload = false;
         }
-        float dt = Raylib.GetFrameTime();
+
+        InputBuffer.PollVisualFrame();
+
+        float frameTime = Raylib.GetFrameTime();
+        if (frameTime > 0.25f) frameTime = 0.25f;
+
+        _accumulator += frameTime;
+
+        while (_accumulator >= FIXED_DT)
+        {
+            FixedUpdate(FIXED_DT);
+            
+            InputBuffer.Consume(); 
+            
+            _accumulator -= FIXED_DT;
+        }
+    }
+
+    // Runs exactly 60 times a second, guaranteeing stable physics
+    private void FixedUpdate(float dt)
+    {
+
         foreach (var obj in LevelGeometry)
         {
-            if (obj is MovingPlatform p) p.Update(dt);
-            if (obj is MoveablePlatform mp) 
+            if (obj is IUpdateable o) 
             {
-                mp.Update(dt, LevelGeometry, player);
-                mp.CheckScreenExit(Raylib.GetScreenWidth(), Raylib.GetScreenHeight(), (box, xOff, yOff) =>
-                {
-                    TransferObjectBetweenLevels(box, xOff, yOff);
-                });
+                o.Update(dt, player, LevelGeometry);
             }
-
-            if (obj is Button b) b.Update(dt, player);
+            if (obj is MoveablePlatform box)
+            {
+                box.CheckScreenExit(sw, sh, (box, xOff, yOff) => TransferObjectBetweenLevels(box, xOff, yOff));
+            }
         }
+
         player.Update(dt, LevelGeometry);
+        
+        if (GameAPI.PendingSpawns.Count > 0)
+        {
+            LevelGeometry.AddRange(GameAPI.PendingSpawns);
+            GameAPI.PendingSpawns.Clear();
+        }
+
         if (pendingLevelShift.HasValue)
         {
             var target = pendingLevelShift.Value;
@@ -167,6 +199,7 @@ public class Engine
             LoadLevel(currentX, currentY);
             pendingLevelShift = null;
         }
+        
         LevelGeometry.RemoveAll(obj => obj is IDestructible { IsActive: false });
     }
 
@@ -176,20 +209,18 @@ public class Engine
         int sh = Raylib.GetScreenHeight();
 
         string nextCoord = $"{currentX + xOff},{currentY + yOff}";
-        var world = Lvllua.Globals.Get("WorldMap").Table;
+        var world = ScriptManager.GetTable("WorldMap");
         var nextLevelVal = world.Get(nextCoord);
 
         if (nextLevelVal.IsNil()) return;
 
-        float buffer = 60f; // Padding so the box isn't touching the edge
+        float buffer = 60f;
         float targetX = box.Rect.X;
         float targetY = box.Rect.Y;
 
-        // Horizontal logic
         if (xOff == 1)       targetX = buffer;
         else if (xOff == -1) targetX = sw - box.Rect.Width - buffer;
         
-        // Vertical logic
         if (yOff == 1)       targetY = buffer;
         else if (yOff == -1) targetY = sh - box.Rect.Height - buffer;
 
@@ -199,7 +230,7 @@ public class Engine
         if (boxData != null)
         {
             var nextObjects = nextLevelVal.Table.Get("Objects").Table;
-            nextObjects.Append(MoonSharp.Interpreter.DynValue.NewTable(boxData));
+            nextObjects.Append(DynValue.NewTable(boxData));
             
             box.IsActive = false; 
             Console.WriteLine($"Box moved to {nextCoord} at {targetX},{targetY}");
@@ -209,7 +240,7 @@ public class Engine
     private Table? PopObjectFromLua(MoveablePlatform box)
     {
         string currentCoord = $"{currentX},{currentY}";
-        var world = Lvllua.Globals.Get("WorldMap").Table;
+        var world = ScriptManager.GetTable("WorldMap");
         var levelEntry = world.Get(currentCoord);
         
         if (levelEntry.IsNil()) return null;
@@ -231,10 +262,10 @@ public class Engine
 
             if (Math.Abs(luaX - box.Rect.X) < 100f && Math.Abs(luaY - box.Rect.Y) < 100f)
             {
-                Table copy = new Table(Lvllua);
+                Table copy = new Table(ScriptManager.Lua);
                 foreach (var kvp in data.Pairs) copy.Set(kvp.Key, kvp.Value);
                 
-                Lvllua.DoString($"table.remove(WorldMap['{currentCoord}'].Objects, {i})");
+                ScriptManager.Lua.DoString($"table.remove(WorldMap['{currentCoord}'].Objects, {i})");
                 return copy;
             }
         }
@@ -245,12 +276,13 @@ public class Engine
     {   
         try 
         {
-            System.Threading.Thread.Sleep(50); 
-            Lvllua.DoFile("Levels.lua");
+            Thread.Sleep(50); 
+
+            ScriptManager.LoadFile("Game/LuaData/Levels.lua");
 
             LoadLevel(currentX, currentY);
         
-            Console.WriteLine($"Hot Reload Successful! Re-synchronized Level {currentX},{currentY}");
+            Console.WriteLine($"Hot Reload Successful! Levels Re-synchronized.");
         }
         catch (Exception ex)
         {
@@ -260,25 +292,28 @@ public class Engine
 
     private void HandleSpecialPlatform(Player ply, IGameObject platform) 
     {
-        if (platform is not SpecialPlatform)
+        if (platform is not SpecialPlatform sp)
         {
             RestorePlayerDefaults(ply);
             return;
         }
 
-        if (platform is SpecialPlatform sp)
+        DynValue res = ScriptManager.Lua.Call(sp.OnClickAction, ply, sp.GetTable());
+        
+        if (res.Type == DataType.Table)
         {
-            DynValue res = Lvllua.Call(sp.OnClickAction, ply, sp.GetTable());
+            if (res.Table.Get("JumpForce").Type != DataType.Nil)
+                ply.ChangeJump((float)res.Table.Get("JumpForce").Number);
             
-            if (res.Type == DataType.Table)
-            {
-                if (res.Table.Get("JumpForce").Type != DataType.Nil)
-                    ply.ChangeJump((float)res.Table.Get("JumpForce").Number);
-                
-                if (res.Table.Get("Speed").Type != DataType.Nil)
-                    ply.ChangeSpeed((float)res.Table.Get("Speed").Number);
-            }
+            if (res.Table.Get("Speed").Type != DataType.Nil)
+                ply.ChangeSpeed((float)res.Table.Get("Speed").Number);
         }
+    }
+
+    public void ChangeState(GameState newState)
+    {
+        CurrentState = newState;
+        Console.WriteLine($"Game state changed to: {CurrentState}");
     }
 
     private void RestorePlayerDefaults(Player ply)
@@ -289,12 +324,27 @@ public class Engine
             ply.ChangeSpeed((float)defaultPlayerSettings.Get("Speed").Number);
         }
     }
+
     public void InitWatcher()   
     {
-        _watcher = new FileSystemWatcher("./");
-        _watcher.Filter = "Levels.lua";
+        string path = Path.Combine("Game/LuaData");
+
+        if (!Directory.Exists(path))
+        {
+            Console.WriteLine($"[Watcher Error] Directory not found: {path}");
+            return;
+        }
+
+        _watcher = new FileSystemWatcher(path);
+        _watcher.Filter = "*.lua";
+        
         _watcher.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName;
-        _watcher.Changed += (s, e) => { _needsReload = true; };
+
+        _watcher.Changed += (s, e) => { 
+            _needsReload = true; 
+            Console.WriteLine($"File change detected: {e.Name}");
+        };
+
         _watcher.EnableRaisingEvents = true;
     }
 
@@ -302,9 +352,17 @@ public class Engine
         Raylib.BeginDrawing();
         Raylib.ClearBackground(Color.SkyBlue);
 
-        foreach (var plat in LevelGeometry) plat.Draw();
-        player.Draw();
-        gui.Draw();
+        if (CurrentState == GameState.MainMenu)
+        {   
+            guiHandler.Draw();
+        }
+        else if (CurrentState == GameState.Playing)
+        {
+            foreach (var plat in LevelGeometry) plat.Draw();
+            player.Draw();
+            player_gui.Draw();
+        }
+
         Raylib.EndDrawing();
     }
 }

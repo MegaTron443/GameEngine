@@ -1,5 +1,6 @@
 ﻿using Raylib_cs;
 using MoonSharp.Interpreter;
+using System.IO.Compression;
 
 class Program
 {

@@ -28,3 +28,8 @@ public interface IFriction
 {
     float Friction { get; }
 }
+
+public interface IEntity : IGameObject, IDestructible, IMovingObject
+{
+    void TakeDamage(int amount);
+}

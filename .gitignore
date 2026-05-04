@@ -1,4 +1,6 @@
-.vscode/*
-*.sln
-*.csproj
+*.png
 bin
+obj
+.editorconfig
+StyleCop.json
+*.sln

@@ -1,4 +1,5 @@
 using MoonSharp.Interpreter;
+using Raylib_cs;
 using System.Collections.Generic;
 
 [MoonSharpUserData]
@@ -12,6 +13,21 @@ public class GUIHandler
     public void LoadScreen(Table uiTable)
     {
         pendingScreen = uiTable;
+    }
+
+    public void LoadScreenByName(string screenName)
+    {
+        Table screenTable = ScriptManager.GetTable(screenName);
+        
+        if (screenTable != null)
+        {
+            pendingScreen = screenTable; 
+            Console.WriteLine($"[GUI] Swapped to screen: {screenName}");
+        }
+        else
+        {
+            Console.WriteLine($"[GUI ERROR] Could not find screen table named: {screenName}");
+        }
     }
 
     public void Clear() 
@@ -35,9 +51,30 @@ public class GUIHandler
                 if (val.Type != DataType.Table) continue;
                 Table data = val.Table;
                 string type = data.Get("type").String;
-
-                if (type == "button") ActiveUI.Add(new UIButton(data));
-                else if (type == "label") ActiveUI.Add(new UILabel(data));
+                switch (type)
+                {
+                    case "button":
+                        ActiveUI.Add(new UIButton(data));
+                        break;
+                    case "label":
+                        ActiveUI.Add(new UILabel(data));
+                        break;
+                    case "checkbox":
+                        ActiveUI.Add(new UICheckbox(data));
+                        break;
+                    case "image":
+                        ActiveUI.Add(new UIImage(data));
+                        break;
+                    case "panel":
+                        ActiveUI.Add(new UIPanel(data));
+                        break;
+                    case "list":
+                        ActiveUI.Add(new UIList(data));
+                        break;
+                    case "slider":
+                        ActiveUI.Add(new UISlider(data));
+                        break;
+                }
             }
             pendingScreen = null;
         }

@@ -4,19 +4,23 @@ using MoonSharp.Interpreter;
 
 public class Engine
 {
-    public GameState CurrentState { get; private set; } = GameState.MainMenu;
+    public GameState CurrentState { get; private set; } = GameState.GUI_Only;
     public Table PlayerConfig { get; private set; }
+    public LevelEditor Editor = new LevelEditor();
     private Table defaultPlayerSettings;
     public Player player;
     public Player_Gui player_gui;
     public GUIHandler  guiHandler = new GUIHandler();
     public List<IGameObject> LevelGeometry = new List<IGameObject>();
 
-    private int currentX = 0;
-    private int currentY = 0;
+    public string CurrentLevel = "WorldMap"; 
+
+    public int CurrentX { get; private set; } = 0;
+    public int CurrentY { get; private set; } = 0;
     private const int sw = 800;
     private const int sh = 450;
 
+    public string? PendingLevel = null;
     public (int x, int y)? pendingLevelShift = null;
     
     private bool _needsReload = false;
@@ -30,6 +34,10 @@ public class Engine
         Raylib.InitWindow(sw, sh, "C# + Lua Platformer");
         
         ScriptManager.Initialize(this);
+
+        LevelManager.OnWorldLoadRequested += (worldName) => { PendingLevel = worldName; };
+        
+        LevelManager.OnRoomShiftRequested += (x, y) => { pendingLevelShift = (x, y); };
 
         PlayerConfig = ScriptManager.GetTable("Player_Config");
         defaultPlayerSettings = ScriptManager.GetTable("Player_Config");
@@ -52,8 +60,12 @@ public class Engine
     {
         LevelGeometry.Clear();
 
+        LevelManager.CurrentX = x;
+        LevelManager.CurrentY = y;
+
         string coord = $"{x},{y}";
-        var worldTable = ScriptManager.GetTable("WorldMap");
+
+        var worldTable = ScriptManager.GetTable(CurrentLevel);
         var levelData = worldTable.Get(coord).Table;
 
         if (levelData == null)
@@ -118,9 +130,11 @@ public class Engine
 
     private void HandleLevelShift(int xOff, int yOff)
     {
-        currentX += xOff;
-        currentY += yOff;
-        LoadLevel(currentX, currentY);
+        int newX = LevelManager.CurrentX + xOff;
+        int newY = LevelManager.CurrentY + yOff;
+        
+        LoadLevel(newX, newY);
+        
         player.Bounds.X = player.Position.X;
         player.Bounds.Y = player.Position.Y;
         player.Velocity = Vector2.Zero;
@@ -128,9 +142,9 @@ public class Engine
 
     private void TeleportLimbo()
     {
-        currentX = 999;
-        currentY = 999;
-        LoadLevel(currentX, currentY);
+        CurrentX = 999;
+        CurrentY = 999;
+        LoadLevel(CurrentX, CurrentY);
         player.Bounds.X = player.Position.X;
         player.Bounds.Y = player.Position.Y;
         player.Velocity = Vector2.Zero; 
@@ -138,7 +152,7 @@ public class Engine
 
     public void Update()
     {
-        if (CurrentState == GameState.MainMenu)
+        if (CurrentState == GameState.GUI_Only)
         {
             guiHandler.Update();
             return;
@@ -150,21 +164,37 @@ public class Engine
             _needsReload = false;
         }
 
-        InputBuffer.PollVisualFrame();
-
-        float frameTime = Raylib.GetFrameTime();
-        if (frameTime > 0.25f) frameTime = 0.25f;
-
-        _accumulator += frameTime;
-
-        while (_accumulator >= FIXED_DT)
+        if (PendingLevel != null)
         {
-            FixedUpdate(FIXED_DT);
-            
-            InputBuffer.Consume(); 
-            
-            _accumulator -= FIXED_DT;
+            LoadLevel(CurrentX, CurrentY);
+            PendingLevel = null;
         }
+
+        if (CurrentState == GameState.Editor)
+        {
+            guiHandler.Update();
+            Editor.Update();
+        }
+
+        if (CurrentState == GameState.Playing)
+        {
+            InputBuffer.PollVisualFrame();
+
+            float frameTime = Raylib.GetFrameTime();
+            if (frameTime > 0.25f) frameTime = 0.25f;
+
+            _accumulator += frameTime;
+
+            while (_accumulator >= FIXED_DT)
+            {
+                FixedUpdate(FIXED_DT);
+                
+                InputBuffer.Consume(); 
+                
+                _accumulator -= FIXED_DT;
+            }
+        }
+        
     }
 
     // Runs exactly 60 times a second, guaranteeing stable physics
@@ -194,9 +224,9 @@ public class Engine
         if (pendingLevelShift.HasValue)
         {
             var target = pendingLevelShift.Value;
-            currentX = target.x;
-            currentY = target.y;
-            LoadLevel(currentX, currentY);
+            CurrentX = target.x;
+            CurrentY = target.y;
+            LoadLevel(CurrentX, CurrentY);
             pendingLevelShift = null;
         }
         
@@ -208,8 +238,8 @@ public class Engine
         int sw = Raylib.GetScreenWidth();
         int sh = Raylib.GetScreenHeight();
 
-        string nextCoord = $"{currentX + xOff},{currentY + yOff}";
-        var world = ScriptManager.GetTable("WorldMap");
+        string nextCoord = $"{CurrentX + xOff},{CurrentY + yOff}";
+        var world = ScriptManager.GetTable(CurrentLevel);
         var nextLevelVal = world.Get(nextCoord);
 
         if (nextLevelVal.IsNil()) return;
@@ -239,8 +269,8 @@ public class Engine
 
     private Table? PopObjectFromLua(MoveablePlatform box)
     {
-        string currentCoord = $"{currentX},{currentY}";
-        var world = ScriptManager.GetTable("WorldMap");
+        string currentCoord = $"{CurrentX},{CurrentY}";
+        var world = ScriptManager.GetTable(CurrentLevel);
         var levelEntry = world.Get(currentCoord);
         
         if (levelEntry.IsNil()) return null;
@@ -265,7 +295,7 @@ public class Engine
                 Table copy = new Table(ScriptManager.Lua);
                 foreach (var kvp in data.Pairs) copy.Set(kvp.Key, kvp.Value);
                 
-                ScriptManager.Lua.DoString($"table.remove(WorldMap['{currentCoord}'].Objects, {i})");
+                ScriptManager.Lua.DoString($"table.remove({CurrentLevel}['{currentCoord}'].Objects, {i})");
                 return copy;
             }
         }
@@ -280,7 +310,7 @@ public class Engine
 
             ScriptManager.LoadFile("Game/LuaData/Levels.lua");
 
-            LoadLevel(currentX, currentY);
+            LoadLevel(CurrentX, CurrentY);
         
             Console.WriteLine($"Hot Reload Successful! Levels Re-synchronized.");
         }
@@ -352,7 +382,7 @@ public class Engine
         Raylib.BeginDrawing();
         Raylib.ClearBackground(Color.SkyBlue);
 
-        if (CurrentState == GameState.MainMenu)
+        if (CurrentState == GameState.GUI_Only)
         {   
             guiHandler.Draw();
         }
@@ -361,8 +391,20 @@ public class Engine
             foreach (var plat in LevelGeometry) plat.Draw();
             player.Draw();
             player_gui.Draw();
+
+        }
+        else if (CurrentState == GameState.Editor)
+        {
+            foreach (var plat in LevelGeometry) plat.Draw();
+            guiHandler.Draw();
+            Editor.Draw();
         }
 
+        if(Raylib.IsKeyPressed(KeyboardKey.F1))
+        {
+            guiHandler.LoadScreenByName("MainMenuUI");
+            ChangeState(GameState.GUI_Only);
+        }
         Raylib.EndDrawing();
     }
 }

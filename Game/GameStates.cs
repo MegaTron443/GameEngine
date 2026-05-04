@@ -1,7 +1,8 @@
 public enum GameState
 {
-    MainMenu,
+    GUI_Only,
     Playing,
+    Editor,
     Paused,
-    GameOver
+    GameOver,
 }

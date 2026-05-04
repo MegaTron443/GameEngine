@@ -1,6 +1,0 @@
-{
-    "dotnet.defaultSolution": "Main.sln",
-    "Lua.diagnostics.globals": [
-        "DrawCircle"
-    ]
-}

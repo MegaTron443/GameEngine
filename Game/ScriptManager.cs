@@ -20,12 +20,13 @@ public static class ScriptManager
         UserData.RegisterType<Trap>();
         UserData.RegisterType<WinFlag>();
         UserData.RegisterType(typeof(GameAPI));
-
+        UserData.RegisterType<LevelEditor>();
         UserData.RegisterType<GUIHandler>();
 
         
 
         Lua.Globals["GUI"] = engine.guiHandler;
+        Lua.Globals["EditorAPI"] = engine.Editor;
 
         Table gameTable = new Table(Lua);
         gameTable["ChangeLevel"] = (Action<int, int>)((x, y) => { 
@@ -44,6 +45,10 @@ public static class ScriptManager
         
         Lua.Globals["Game"] = gameTable;
         Lua.Globals["GameAPI"] = typeof(GameAPI);
+
+        gameTable["ChangeWorld"] = (Action<string>)LevelManager.RequestWorldLoad;
+        gameTable["ChangeRoomShift"] = (Action<int, int>)LevelManager.RequestRoomShift;
+        
 
         string initPath = "Game/InitScript.lua"; 
         LoadFile(initPath);

@@ -5,7 +5,8 @@ using System.Numerics;
 
 public class UISlider : IGUIElement
 {
-    public Rectangle Rect;
+    public string ID = "";
+    public Rectangle Rect { get; set; }
     public string Text;
     public float Value, MinValue, MaxValue;
     public DynValue OnChangeAction;
@@ -20,25 +21,23 @@ public class UISlider : IGUIElement
             (float)(table.Get("w").CastToNumber() ?? 150),
             (float)(table.Get("h").CastToNumber() ?? 20)
         );
-
+        ID = table.Get("id").String ?? "";
         Text = table.Get("text").String ?? "Slider";
         MinValue = (float)(table.Get("min").CastToNumber() ?? 0);
         MaxValue = (float)(table.Get("max").CastToNumber() ?? 100);
         Value = (float)(table.Get("value").CastToNumber() ?? MinValue);
-        OnChangeAction = table.Get("OnChange");
+        OnChangeAction = UIHelper.GetFunction(table, "OnChange", "OnEdit", "OnUpdate", "Action");
     }
 
     public void Update()
     {
         Vector2 mouse = Raylib.GetMousePosition();
 
-        // Start dragging
         if (Raylib.CheckCollisionPointRec(mouse, Rect) && Raylib.IsMouseButtonPressed(MouseButton.Left))
         {
             isDragging = true;
         }
 
-        // Stop dragging
         if (Raylib.IsMouseButtonReleased(MouseButton.Left))
         {
             isDragging = false;
@@ -76,4 +75,5 @@ public class UISlider : IGUIElement
         int textWidth = Raylib.MeasureText(display, 15);
         Raylib.DrawText(display, (int)(Rect.X + (Rect.Width / 2) - (textWidth / 2)), (int)(Rect.Y + 2), 15, Color.White);
     }
+    public void Unload() {}
 }

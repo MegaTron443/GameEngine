@@ -1,3 +1,4 @@
+using MoonSharp.Interpreter;
 using Raylib_cs;
 using System.Numerics;
 public interface IGameObject
@@ -8,6 +9,7 @@ public interface IGameObject
     void OnCollide(Player player);
     
     bool IsSolid { get; }
+    Table GetTable();
 }
 
 public interface IOneWayPassable

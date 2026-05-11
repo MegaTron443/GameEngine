@@ -6,9 +6,12 @@ public class Trap : IGameObject
     public Color Color;
     public bool IsSolid => false;
     public int Damage = 1;
+    private Table _luaTable;
+    public Table GetTable() => _luaTable;
 
     public Trap(Table table)
     {
+        _luaTable = table;
         Rect = new Rectangle(
             (float)table.Get("x").Number, 
             (float)table.Get("y").Number,
@@ -23,6 +26,7 @@ public class Trap : IGameObject
     public void OnCollide(Player player)
     {
         player.TakeDamage(Damage);
+        ScriptRunner.Run(GetTable(), player);
     }
     public static Color GetLuaColor(Table t) 
     {

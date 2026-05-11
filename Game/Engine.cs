@@ -10,7 +10,6 @@ public class Engine
     private Table defaultPlayerSettings;
     public Player player;
     public Player_Gui player_gui;
-    public GUIHandler  guiHandler = new GUIHandler();
     public List<IGameObject> LevelGeometry = new List<IGameObject>();
 
     public string CurrentLevel = "WorldMap"; 
@@ -52,7 +51,7 @@ public class Engine
         player.OnPlatformChanged += HandleSpecialPlatform;
         
         player.Heal(0);
-        guiHandler.LoadScreen(ScriptManager.GetTable("MainMenuUI"));
+        GUIHandler.OpenWindow("MainMenuUI");
         InitWatcher();
     }
 
@@ -132,7 +131,8 @@ public class Engine
     {
         int newX = LevelManager.CurrentX + xOff;
         int newY = LevelManager.CurrentY + yOff;
-        
+        CurrentX = newX;
+        CurrentY = newY;
         LoadLevel(newX, newY);
         
         player.Bounds.X = player.Position.X;
@@ -154,7 +154,7 @@ public class Engine
     {
         if (CurrentState == GameState.GUI_Only)
         {
-            guiHandler.Update();
+            GUIHandler.Update();
             return;
         }
 
@@ -172,8 +172,8 @@ public class Engine
 
         if (CurrentState == GameState.Editor)
         {
-            guiHandler.Update();
-            Editor.Update();
+            GUIHandler.Update();
+            Editor.Update(this);
         }
 
         if (CurrentState == GameState.Playing)
@@ -259,6 +259,9 @@ public class Engine
         Table? boxData = PopObjectFromLua(box);
         if (boxData != null)
         {
+            boxData["x"] = targetX;
+            boxData["y"] = targetY;
+
             var nextObjects = nextLevelVal.Table.Get("Objects").Table;
             nextObjects.Append(DynValue.NewTable(boxData));
             
@@ -320,24 +323,10 @@ public class Engine
         }
     }
 
-    private void HandleSpecialPlatform(Player ply, IGameObject platform) 
+    private void HandleSpecialPlatform(Player ply, IGameObject platform)
     {
-        if (platform is not SpecialPlatform sp)
-        {
-            RestorePlayerDefaults(ply);
-            return;
-        }
-
-        DynValue res = ScriptManager.Lua.Call(sp.OnClickAction, ply, sp.GetTable());
-        
-        if (res.Type == DataType.Table)
-        {
-            if (res.Table.Get("JumpForce").Type != DataType.Nil)
-                ply.ChangeJump((float)res.Table.Get("JumpForce").Number);
-            
-            if (res.Table.Get("Speed").Type != DataType.Nil)
-                ply.ChangeSpeed((float)res.Table.Get("Speed").Number);
-        }
+        if (platform.GetTable() == null) return;
+        ScriptRunner.Run(platform.GetTable(), ply);
     }
 
     public void ChangeState(GameState newState)
@@ -384,7 +373,7 @@ public class Engine
 
         if (CurrentState == GameState.GUI_Only)
         {   
-            guiHandler.Draw();
+            GUIHandler.Draw();
         }
         else if (CurrentState == GameState.Playing)
         {
@@ -396,13 +385,13 @@ public class Engine
         else if (CurrentState == GameState.Editor)
         {
             foreach (var plat in LevelGeometry) plat.Draw();
-            guiHandler.Draw();
+            GUIHandler.Draw();
             Editor.Draw();
         }
 
         if(Raylib.IsKeyPressed(KeyboardKey.F1))
         {
-            guiHandler.LoadScreenByName("MainMenuUI");
+            GUIHandler.OpenWindow("MainMenuUI");
             ChangeState(GameState.GUI_Only);
         }
         Raylib.EndDrawing();

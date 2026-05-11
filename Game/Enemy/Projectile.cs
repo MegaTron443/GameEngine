@@ -1,5 +1,7 @@
+using MoonSharp.Interpreter;
 using Raylib_cs;
 using System.Numerics;
+using System.Collections.Generic;
 
 public class Projectile : IGameObject, IMovingObject, IDestructible
 {
@@ -9,9 +11,14 @@ public class Projectile : IGameObject, IMovingObject, IDestructible
     public bool IsActive { get; set; } = true;
     public Color Color;
     public int Damage = 1;
+    
+    private Table _luaTable;
+    public Table GetTable() => _luaTable;
 
-    public Projectile(float x, float y, float vx, float vy, Color color)
+    public Projectile(float x, float y, float vx, float vy, Color color, Table table = null)
     {
+        _luaTable = table ?? new Table(ScriptManager.Lua);
+        
         Rect = new Rectangle(x, y, 10, 10);
         Velocity = new Vector2(vx, vy);
         Color = color;
@@ -38,10 +45,13 @@ public class Projectile : IGameObject, IMovingObject, IDestructible
     public void OnCollide(Player player)
     {
         if (!IsActive) return;
+        
         player.TakeDamage(Damage);
+        
+        ScriptRunner.Run(_luaTable, player);
+
         IsActive = false;
     }
 
     public void Draw() => Raylib.DrawRectangleRec(Rect, Color);
-
 }

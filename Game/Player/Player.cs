@@ -10,13 +10,13 @@ public class Player
     public Rectangle Bounds;
     public Color color;
     private IGameObject? _lastPlatform;
-
+    public Rectangle PreviousRect;
     private float speed;
     private float gravity;
     private float jumpForce;
     private bool isGrounded = false;
     private float invincibilityTimer = 0f;
-    private float invincibilityDuration = 1.5f;
+    private float invincibilityDuration = 1.0f;
     private bool isInvincible => invincibilityTimer > 0;
     private float coyoteTimer = 0f;
     private float coyoteDuration = 0.15f;
@@ -272,15 +272,21 @@ public class Player
                             Velocity.Y = 0;
                             wasGroundedThisFrame = true;
                             currentPlatform = obj;
+
+                            if (obj is Platform) 
+                            {
+                                RestorePlayerDefaults();
+                            }
+
                             if (currentPlatform != _lastPlatform)
                             {
                                 OnPlatformChanged?.Invoke(this, currentPlatform);
                                 _lastPlatform = currentPlatform;
                             }
                         }
-                        else if (Velocity.Y < 0 && obj.IsSolid)
+                        else if (Velocity.Y < 0 && obj.IsSolid) // Bonking Head
                         {
-                            Position.Y = obj.Rect.Y + obj.Rect.Height;
+                            Position.Y -= stepY;
                             Velocity.Y = 0;
                         }
 
@@ -371,6 +377,16 @@ public class Player
         Coins += amount;
         OnCoinTotalChange?.Invoke(Coins);
     }
+    
+    private void RestorePlayerDefaults()
+    {
+        Table defaultPlayerSettings = ScriptManager.GetTable("Player_Config");
+        if (defaultPlayerSettings != null)
+        {
+            ChangeJump((int)defaultPlayerSettings.Get("JumpForce").Number);
+            ChangeSpeed((float)defaultPlayerSettings.Get("Speed").Number);
+        }
+    }
 
     public void Draw() 
     {   
@@ -385,6 +401,7 @@ public class Player
             Raylib.DrawRectangleRec(Bounds, color);
         }
     }
+
 
     public static Color GetLuaColor(Table t) 
     {

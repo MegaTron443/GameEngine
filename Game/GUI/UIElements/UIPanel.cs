@@ -1,67 +1,96 @@
+using System.Collections.Generic;
 using MoonSharp.Interpreter;
 using Raylib_cs;
-using System.Collections.Generic;
 
 public class UIPanel : IGUIElement
 {
-    public Rectangle Rect;
-    public Color BackgroundColor;
-    public DynValue OnClickAction;
+    public Rectangle Rect { get; set; }
+    public Color Color;
     
-    private List<IGUIElement> Children = new List<IGUIElement>();
+    public List<IGUIElement> Children = new List<IGUIElement>();
+    public bool IsScrollable;
+    private float scrollOffset = 0f;
 
     public UIPanel(Table table)
     {
-        Rect = new Rectangle(
-            (float)(table.Get("x").CastToNumber() ?? 0),
-            (float)(table.Get("y").CastToNumber() ?? 0),
-            (float)(table.Get("w").CastToNumber() ?? 100),
-            (float)(table.Get("h").CastToNumber() ?? 100)
-        );
+        Rect = new Rectangle((float)table.Get("x").Number, (float)table.Get("y").Number, (float)table.Get("w").Number, (float)table.Get("h").Number);
         
-        BackgroundColor = GetColorFromLua(table.Get("c"));
-        OnClickAction = table.Get("OnClick");
+        Table cTable = table.Get("c").Table;
+        if (cTable != null)
+            Color = new Color((byte)cTable.Get(1).Number, (byte)cTable.Get(2).Number, (byte)cTable.Get(3).Number, (byte)cTable.Get(4).Number);
+        else
+            Color = new Color(40, 40, 40, 255);
 
-        var childrenTable = table.Get("children");
-        if (childrenTable.Type == DataType.Table)
+        IsScrollable = table.Get("scrollable").Type == DataType.Boolean && table.Get("scrollable").Boolean;
+
+        DynValue elements = table.Get("elements");
+        if (elements != null && elements.Type == DataType.Table)
         {
-            foreach (var val in childrenTable.Table.Values)
+            foreach (var pair in elements.Table.Pairs)
             {
-                if (val.Type != DataType.Table) continue;
-                Table childData = val.Table;
-                string type = childData.Get("type").String;
-
-                if (type == "label") Children.Add(new UILabel(childData));
-                else if (type == "checkbox") Children.Add(new UICheckbox(childData));
-                else if (type == "image") Children.Add(new UIImage(childData));
+                IGUIElement child = GUIHandler.CreateElement(pair.Value.Table);
+                if (child != null) Children.Add(child);
             }
         }
     }
 
     public void Update()
     {
-        if (Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Rect))
+        if (IsScrollable && Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Rect))
         {
-            if (Raylib.IsMouseButtonPressed(MouseButton.Left) && OnClickAction?.Type == DataType.Function)
+            float wheel = Raylib.GetMouseWheelMove();
+            if (wheel != 0)
             {
-                OnClickAction.Function.Call();
+                scrollOffset += wheel * 25f;
+
+                float maxContentHeight = 0;
+                foreach (var child in Children)
+                {
+                    float childBottom = child.Rect.Y + child.Rect.Height;
+                    if (childBottom > maxContentHeight) 
+                    {
+                        maxContentHeight = childBottom;
+                    }
+                }
+
+                maxContentHeight += 20;
+
+                float minScroll = Rect.Height - maxContentHeight;
+
+                if (minScroll > 0) minScroll = 0; 
+
+                scrollOffset = Math.Clamp(scrollOffset, minScroll, 0);
             }
         }
 
-        foreach (var child in Children) child.Update();
+        foreach (var child in Children)
+        {
+            Rectangle orig = child.Rect;
+            child.Rect = new Rectangle(orig.X + Rect.X, orig.Y + Rect.Y + scrollOffset, orig.Width, orig.Height);
+            child.Update();
+            child.Rect = orig;
+        }
     }
 
     public void Draw()
     {
-        Raylib.DrawRectangleRec(Rect, BackgroundColor);
+        Raylib.DrawRectangleRec(Rect, Color);
 
-        foreach (var child in Children) child.Draw();
+        if (Children.Count > 0)
+        {
+            Raylib.BeginScissorMode((int)Rect.X, (int)Rect.Y, (int)Rect.Width, (int)Rect.Height);
+            
+            foreach (var child in Children)
+            {
+                Rectangle orig = child.Rect;
+                child.Rect = new Rectangle(orig.X + Rect.X, orig.Y + Rect.Y + scrollOffset, orig.Width, orig.Height);
+                child.Draw();
+                child.Rect = orig; 
+            }
+            
+            Raylib.EndScissorMode();
+        }
     }
-
-    private Color GetColorFromLua(DynValue c)
-    {
-        if (c.Type == DataType.Table)
-            return new Color((byte)c.Table.Get(1).Number, (byte)c.Table.Get(2).Number, (byte)c.Table.Get(3).Number, (byte)c.Table.Get(4).Number);
-        return new Color(0, 0, 0, 0);
-    }
+    
+    public void Unload() {}
 }

@@ -7,8 +7,11 @@ public class Platform : IGameObject, IOneWayPassable
     public Color Color;
     public bool IsSolid { get; set; }
     public bool IsOneWay { get; set; }
+    private Table _luaTable;
+    public Table GetTable() => _luaTable;
     public Platform(Table table)
     {
+        _luaTable = table;
         Rect = new Rectangle(
             (float)table.Get("x").Number, 
             (float)table.Get("y").Number,

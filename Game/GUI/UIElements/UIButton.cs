@@ -2,7 +2,7 @@ using MoonSharp.Interpreter;
 using Raylib_cs;
 public class UIButton : IGUIElement
 {
-    public Rectangle Rect;
+    public Rectangle Rect { get; set; }
     public string Text;
     public DynValue OnClickAction;
     public Color NormalColor = Color.DarkGray;
@@ -17,7 +17,7 @@ public class UIButton : IGUIElement
             (float)(table.Get("h").CastToNumber() ?? 40)
         );
         Text = table.Get("text").String ?? "Button";
-        OnClickAction = table.Get("OnClick");
+        OnClickAction = UIHelper.GetFunction(table, "OnClick", "OnSelect", "OnTouch", "Action");
     }
 
     public void Update()
@@ -41,4 +41,5 @@ public class UIButton : IGUIElement
         int textY = (int)(Rect.Y + (Rect.Height / 2) - 10);
         Raylib.DrawText(Text, textX, textY, 20, Color.White);
     }
+    public void Unload() {}
 }

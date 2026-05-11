@@ -11,8 +11,11 @@ public class Coin : IGameObject, IDestructible
     public delegate void CoinHandler(int amount);
     public event CoinHandler? OnCoinChange;
     public bool IsActive {get; set;} = true;
+    private Table _luaTable; 
+    public Table GetTable() => _luaTable;
     public Coin(Table table)
     {
+        _luaTable = table;
         _selfTable = table;
         Rect = new Rectangle(
             (float)table.Get("x").Number, 
@@ -29,6 +32,7 @@ public class Coin : IGameObject, IDestructible
         _selfTable.Set("collected", DynValue.NewBoolean(true)); 
         OnCoinChange?.Invoke(Amount);
         IsActive = false;
+        ScriptRunner.Run(GetTable(), player);
     }
 
 }

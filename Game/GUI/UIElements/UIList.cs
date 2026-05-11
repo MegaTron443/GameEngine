@@ -4,7 +4,7 @@ using System.Numerics;
 
 public class UIList : IGUIElement
 {
-    public Rectangle Rect;
+    public Rectangle Rect { get; set; }
     public List<string> Items = new List<string>();
     public DynValue OnSelectAction;
     
@@ -21,7 +21,7 @@ public class UIList : IGUIElement
             (float)(table.Get("h").CastToNumber() ?? 200)
         );
 
-        OnSelectAction = table.Get("OnClick");
+        OnSelectAction = UIHelper.GetFunction(table, "OnClick", "OnSelect", "OnTouch", "Action");
 
         var itemsTable = table.Get("items");
         if (itemsTable.Type == DataType.Table)
@@ -86,4 +86,5 @@ public class UIList : IGUIElement
         Raylib.EndScissorMode();
         Raylib.DrawRectangleLinesEx(Rect, 2, Color.White);
     }
+    public void Unload() {}
 }

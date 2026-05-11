@@ -3,25 +3,34 @@ using Raylib_cs;
 
 public class UILabel : IGUIElement
 {
-    public int X, Y, FontSize;
+    public Rectangle Rect { get; set; }
     public string Text;
+    public int FontSize;
     public Color Color;
 
     public UILabel(Table table)
     {
-        X = (int)(table.Get("x").CastToNumber() ?? 0);
-        Y = (int)(table.Get("y").CastToNumber() ?? 0);
-        FontSize = (int)(table.Get("size").CastToNumber() ?? 20);
+        Rect = new Rectangle(
+            (float)table.Get("x").Number, 
+            (float)table.Get("y").Number, 
+            100, 20);
+            
         Text = table.Get("text").String ?? "";
+        FontSize = (int)(table.Get("size").CastToNumber() ?? 20);
         
-        var c = table.Get("c");
-        if (c.Type == DataType.Table)
-            Color = new Color((byte)c.Table.Get(1).Number, (byte)c.Table.Get(2).Number, (byte)c.Table.Get(3).Number, (byte)c.Table.Get(4).Number);
+        Table cTable = table.Get("c").Table;
+        if (cTable != null)
+            Color = new Color((byte)cTable.Get(1).Number, (byte)cTable.Get(2).Number, (byte)cTable.Get(3).Number, (byte)cTable.Get(4).Number);
         else
-            Color = Color.Black;
+            Color = Color.White;
     }
 
     public void Update() { }
 
-    public void Draw() => Raylib.DrawText(Text, X, Y, FontSize, Color);
+    public void Draw()
+    {
+        Raylib.DrawText(Text, (int)Rect.X, (int)Rect.Y, FontSize, Color);
+    }
+    
+    public void Unload() { }
 }

@@ -3,30 +3,34 @@ using Raylib_cs;
 
 public class WinFlag : IGameObject
 {
-    public Rectangle Rect {get; set;}
+    public Rectangle Rect { get; set; }
     public Color Color = Color.Red;
     public bool IsSolid => false;
-    private Closure? onWinLua;
+
     public delegate void WinHandler();
     public event WinHandler? OnPlayerWin;
 
+    private Table _luaTable;
+    
+    public Table GetTable() => _luaTable;
+
     public WinFlag(Table table)
     {
+        _luaTable = table;
+        
         Rect = new Rectangle(
             (float)table.Get("x").Number, 
             (float)table.Get("y").Number,
             (float)table.Get("w").Number,
             (float)table.Get("h").Number
-            );
-        var func = table.Get("OnWin");
-        if (func.Type == DataType.Function) onWinLua = func.Function;
+        );
     }
 
     public void Draw() => Raylib.DrawRectangleRec(Rect, Color);
+
     public void OnCollide(Player player)
     {
         OnPlayerWin?.Invoke();
-        onWinLua?.Call();
+        ScriptRunner.Run(_luaTable, player);
     }
-
 }

@@ -1,4 +1,5 @@
 using MoonSharp.Interpreter;
+using Raylib_cs;
 using System;
 using System.IO;
 
@@ -21,11 +22,11 @@ public static class ScriptManager
         UserData.RegisterType<WinFlag>();
         UserData.RegisterType(typeof(GameAPI));
         UserData.RegisterType<LevelEditor>();
-        UserData.RegisterType<GUIHandler>();
+        UserData.RegisterType(typeof(GUIHandler));
 
         
 
-        Lua.Globals["GUI"] = engine.guiHandler;
+        Lua.Globals["GUI"] = typeof(GUIHandler);
         Lua.Globals["EditorAPI"] = engine.Editor;
 
         Table gameTable = new Table(Lua);
@@ -49,7 +50,14 @@ public static class ScriptManager
         gameTable["ChangeWorld"] = (Action<string>)LevelManager.RequestWorldLoad;
         gameTable["ChangeRoomShift"] = (Action<int, int>)LevelManager.RequestRoomShift;
         
+        gameTable["OpenWindow"] = (Action<string>)GUIHandler.OpenWindow;
+        gameTable["SetTextBoxText"] = (Action<string, string>)GUIHandler.SetTextBoxText;
+        gameTable["SetSliderValue"] = (Action<string, float>)GUIHandler.SetSliderValue;
 
+        gameTable["ScreenWidth"] = (Func<int>)(() => Raylib.GetScreenWidth());
+        gameTable["ScreenHeight"] = (Func<int>)(() => Raylib.GetScreenHeight());
+        
+        
         string initPath = "Game/InitScript.lua"; 
         LoadFile(initPath);
     }

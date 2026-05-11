@@ -4,7 +4,7 @@ using Raylib_cs;
 
 public class UIImage : IGUIElement
 {
-    public Rectangle Rect;
+    public Rectangle Rect { get; set; }
     public Texture2D Texture;
     private bool isLoaded = false;
     public UIImage(Table table)
@@ -53,4 +53,5 @@ public class UIImage : IGUIElement
             Raylib.UnloadTexture(Texture);
         }
     }
+    public void Unload() {}
 }

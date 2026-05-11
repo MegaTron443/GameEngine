@@ -3,7 +3,7 @@ using Raylib_cs;
 
 public class UICheckbox : IGUIElement
 {
-    public Rectangle Rect;
+    public Rectangle Rect { get; set; }
     public bool IsChecked;
     public DynValue OnToggleAction;
     public Color BoxColor = Color.DarkGray;
@@ -45,4 +45,5 @@ public class UICheckbox : IGUIElement
             Raylib.DrawRectangleRec(checkRect, CheckColor);
         }
     }
+    public void Unload() {}
 }

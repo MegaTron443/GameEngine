@@ -10,6 +10,7 @@ public class Enemy : IEntity
     public bool IsActive { get; set; } = true;
     
     private Table luaTable;
+    public Table GetTable() => luaTable;
     private int health;
 
     public Enemy(Table table)

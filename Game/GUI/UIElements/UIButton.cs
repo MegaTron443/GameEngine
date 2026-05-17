@@ -5,6 +5,7 @@ public class UIButton : IGUIElement
     public Rectangle Rect { get; set; }
     public string Text;
     public DynValue OnClickAction;
+    public Action? OnClickEvent;
     public Color NormalColor = Color.DarkGray;
     public Color HoverColor = Color.Gray;
 
@@ -20,6 +21,16 @@ public class UIButton : IGUIElement
         OnClickAction = UIHelper.GetFunction(table, "OnClick", "OnSelect", "OnTouch", "Action");
     }
 
+
+    public UIButton(Rectangle rect, string text, Action onClickEvent)
+    {
+        Rect = rect;
+        Text = text;
+        OnClickEvent = onClickEvent;
+        NormalColor = new Color(70, 70, 80, 255);
+        HoverColor = new Color(100, 100, 110, 255);
+    }
+
     public void Update()
     {
         if (Raylib.CheckCollisionPointRec(Raylib.GetMousePosition(), Rect))
@@ -27,6 +38,7 @@ public class UIButton : IGUIElement
             if (Raylib.IsMouseButtonPressed(MouseButton.Left) && OnClickAction?.Type == DataType.Function)
             {
                 OnClickAction.Function.Call();
+                OnClickEvent?.Invoke();
             }
         }
     }

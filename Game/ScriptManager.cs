@@ -23,8 +23,9 @@ public static class ScriptManager
         UserData.RegisterType(typeof(GameAPI));
         UserData.RegisterType<LevelEditor>();
         UserData.RegisterType(typeof(GUIHandler));
-
-        
+        UserData.RegisterType<EditorGitManager>();
+        UserData.RegisterType<GitNode>();
+        UserData.RegisterType<IEditorAction>();
 
         Lua.Globals["GUI"] = typeof(GUIHandler);
         Lua.Globals["EditorAPI"] = engine.Editor;
@@ -46,6 +47,7 @@ public static class ScriptManager
         
         Lua.Globals["Game"] = gameTable;
         Lua.Globals["GameAPI"] = typeof(GameAPI);
+        Lua.Globals["Git"] = engine.Editor.Git;
 
         gameTable["ChangeWorld"] = (Action<string>)LevelManager.RequestWorldLoad;
         gameTable["ChangeRoomShift"] = (Action<int, int>)LevelManager.RequestRoomShift;

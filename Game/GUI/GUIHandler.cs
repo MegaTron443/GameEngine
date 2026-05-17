@@ -97,19 +97,20 @@ public static class GUIHandler
     }
 
     public static IGUIElement CreateElement(Table table)
-{
-    string type = table.Get("type").String ?? "";
-    if (type == "button") return new UIButton(table);
-    else if (type == "label") return new UILabel(table);
-    else if (type == "panel") return new UIPanel(table);
-    else if (type == "list") return new UIList(table);
-    else if (type == "slider") return new UISlider(table);
-    else if (type == "textbox") return new UITextBox(table);
-    else if (type == "colorwheel") return new UIColorWheel(table);
-    else if (type == "code_editor") return new UICodeEditor(table);
-    else if (type == "header") return new UIDragHeader(table);
-    return null;
-}
+    {
+        string type = table.Get("type").String ?? "";
+        if (type == "button") return new UIButton(table);
+        else if (type == "label") return new UILabel(table);
+        else if (type == "panel") return new UIPanel(table);
+        else if (type == "list") return new UIList(table);
+        else if (type == "slider") return new UISlider(table);
+        else if (type == "textbox") return new UITextBox(table);
+        else if (type == "colorwheel") return new UIColorWheel(table);
+        else if (type == "code_editor") return new UICodeEditor(table);
+        else if (type == "header") return new UIDragHeader(table);
+        else if (type == "git_tree") return new UIGitTree(table);
+        return null;
+    }
 
     public static bool IsMouseOverUI()
     {

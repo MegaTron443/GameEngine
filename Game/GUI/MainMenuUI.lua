@@ -139,13 +139,12 @@ EditorUI = {
 function OpenInspector()
     local obj = EditorAPI:GetInspectedObject()
     if not obj then return end
+    local tempScriptContent = obj.script
 
-    -- 1. PRE-DECLARE EVERYTHING AT THE TOP (Fixes the nil error!)
     local ui = {}
     local fields = {}
     local innerY = 10
 
-    -- 2. Build the inner fields panel
     local function AddNumberField(key, val)
         table.insert(fields, { type = "label", text = key .. ":", x = 10, y = innerY, size = 15, c = {200, 200, 200, 255} })
         innerY = innerY + 20
@@ -161,12 +160,9 @@ function OpenInspector()
 
     for k, v in pairs(obj) do
         if k ~= "type" and k ~= "c" and k ~= "script" and k ~= "Objects" then
-            if type(v) == "number" then AddNumberField(k, v) end
-            -- (Add strings and bools here later if needed)
-        end
+            if type(v) == "number" then AddNumberField(k, v) end        end
     end
 
-    -- 3. Construct the Main UI array sequentially
     
     -- Main Background
     table.insert(ui, { type = "panel", x = px(70), y = py(10), w = px(28), h = py(80), c = {35, 35, 40, 255} })
@@ -183,11 +179,12 @@ function OpenInspector()
         
         table.insert(ui, { type = "code_editor", id = "inspScript", text = obj.script, 
             x = px(71), y = py(60), w = px(26), h = py(28),
-            OnChange = function(val) EditorAPI:SetInspectedString("script", val) end 
+            OnChange = function(val) tempScriptContent = val end 
         })
 
         table.insert(ui, { type = "button", text = "Compile & Reload", x = px(71), y = py(90), w = px(26), h = py(5), c = {50, 150, 50, 255},
             OnClick = function() 
+                EditorAPI:SetInspectedString("script", tempScriptContent) 
                 EditorAPI:RequestReload();
             end 
         })
@@ -285,3 +282,30 @@ NewLevelCreatorUI = {
       end 
     }
 }
+
+function OpenGitUI()
+    local ui = {
+        { type = "header", text = "GIT History Tree", x = px(20), y = py(20), w = px(60), h = 30 },
+        { type = "panel", x = px(20), y = py(20) + 30, w = px(60), h = py(60), c = {30, 30, 35, 240} },
+        
+        { type = "button", text = "Undo", x = px(21), y = py(20) + 40, w = 80, h = 30, 
+          OnClick = function() Git:Undo() end 
+        },
+        { type = "button", text = "Redo", x = px(21) + 90, y = py(20) + 40, w = 80, h = 30, 
+          OnClick = function() Git:Redo() end 
+        },
+        { type = "button", text = "X", x = px(80) - 35, y = py(20) + 5, w = 30, h = 20, c = {180, 60, 60, 255}, 
+          OnClick = function() GUI.CloseWindow("GitUI"); EditorAPI:SetTool("none") end 
+        },
+
+        { type = "panel", scrollable = true, x = px(21), y = py(20) + 80, w = px(58), h = py(60) - 90, c = {20, 20, 25, 255},
+          elements = {
+              { type = "git_tree", x = 0, y = 0, w = 2000, h = 2000 }
+          }
+        }
+    }
+
+    GitUI = ui
+    GUI.CloseWindow("GitUI")
+    GUI.OpenWindow("GitUI")
+end

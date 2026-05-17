@@ -44,6 +44,8 @@ public class Engine
         player = new Player(PlayerConfig);
 
         player_gui = new Player_Gui();
+        Editor.InitializeEditor();
+        Editor.OnLevelShift += HandleLevelShift;
         player.OnLevelShift += HandleLevelShift;
         player.OnHealthChange += player_gui.UpdateHealth;
         player.OnDeath += TeleportLimbo;

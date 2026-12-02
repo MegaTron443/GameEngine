@@ -57,7 +57,7 @@ GameEngine/
 - Raylib, MoonSharp libs.
 ### Running the Project
 ```Clone the repository:
-git clone [https://github.com/megatron443/gameengine.git](https://github.com/megatron443/gameengine.git)
+git clone https://github.com/megatron443/gameengine.git
 cd gameengine
 ```
 ### Build and run:
